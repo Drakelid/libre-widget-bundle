@@ -38,19 +38,23 @@ try {
             'user_id' => $userId, 'dashboard_id' => $dashboardId, 'widget' => $slug,
             'col' => 1, 'row' => 1, 'size_x' => 4, 'size_y' => 4, 'title' => '', 'refresh' => 60, 'settings' => [],
         ]);
+        // The dashboard resolves the route name from the stored placement on every refresh.
+        $url = route('widget.' . $widget->widget);
+        $route = $app['router']->getRoutes()->match(Illuminate\Http\Request::create($url, 'POST'));
+        if ($route->getPrefix() !== 'ajax/dash' || $route->uri() !== 'ajax/dash/' . $slug) {
+            throw new RuntimeException("Widget route missing from dashboard discovery: $slug");
+        }
         $layouts = Drakelid\NmsDashWidgets\Support\Presentation::layoutsFor($slug);
         foreach (array_merge(['settings'], $layouts) as $mode) {
             $widget->settings = ['layout' => $mode === 'settings' ? 'list' : $mode, 'show_history' => false, 'history_enabled' => false];
             $widget->save();
-            $request = Illuminate\Http\Request::create('/ajax/dash/' . $slug, 'POST', [
+            $request = Illuminate\Http\Request::create($url, 'POST', [
                 'id' => $widget->getKey(), 'settings' => $mode === 'settings', 'dimensions' => ['x' => 900, 'y' => 600],
             ]);
             $request->setUserResolver(fn () => $user);
             $app->instance('request', $request);
             Illuminate\Support\Facades\Facade::clearResolvedInstance('request');
-            $class = 'Drakelid\\NmsDashWidgets\\Http\\Controllers\\Widgets\\'
-                . Drakelid\NmsDashWidgets\Support\WidgetCatalog::controller($slug);
-            $controller = new $class();
+            $controller = $app->make($route->getControllerClass());
             // Render explicitly so Blade failures throw at this call site.
             $view = $mode === 'settings' ? $controller->getSettingsView($request) : $controller->getView($request);
             $html = $view instanceof Illuminate\View\View ? $view->render() : (string) $view;

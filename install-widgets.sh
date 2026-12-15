@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# install.sh -- install or update the LibreNMS Dashboard Widget Bundle.
+# install-widgets.sh -- install or update the LibreNMS Dashboard Widget Bundle.
 #
 #   drakelid/librenms-dashboard-widgets
 #   https://packagist.org/packages/drakelid/librenms-dashboard-widgets
@@ -8,33 +8,19 @@
 # Safe to re-run: the same command installs a fresh copy or updates an existing
 # one. Run it on the LibreNMS server, as root or as the librenms user.
 #
-#   sudo ./install.sh
-#   ./install.sh --dir /opt/librenms --version '^1.0'
-#   ./install.sh --uninstall
+#   sudo bash install-widgets.sh
+#   bash install-widgets.sh --dir /opt/librenms --version '^2.0.5'
+#   bash install-widgets.sh --uninstall
 #
 set -euo pipefail
 
 PACKAGE="drakelid/librenms-dashboard-widgets"
 PLUGIN_NAME="nmsdashwidgets"
-# Keep in step with src/Support/WidgetCatalog.php.
-WIDGET_SLUGS=(
-    device-group-down-count
-    top-bandwidth-device-group
-    uplink-utilization-overview
-    top-device-temperatures
-    flapping-devices
-    recently-added-devices
-    optical-light-levels
-    bgp-session-health
-    site-power-status
-    customer-port-status
-    offline-devices-map
-    poller-health
-)
 
 LNMS_DIR="${LNMS_DIR:-/opt/librenms}"
 LNMS_USER="${LNMS_USER:-librenms}"
-VERSION="${VERSION:-}"
+# First release with the named routes required by LibreNMS 26.12.
+VERSION="${VERSION:-^2.0.5}"
 DO_ENABLE=1
 DO_UNINSTALL=0
 DRY_RUN=0
@@ -67,9 +53,7 @@ Usage: $(basename "$0") [options]
 Options:
   --dir PATH        LibreNMS install directory (default: ${LNMS_DIR})
   --user NAME       User that owns the LibreNMS install (default: ${LNMS_USER})
-  --version SPEC    Composer version constraint. Auto-detected when omitted:
-                    the newest stable release if one is published, otherwise
-                    'dev-main@dev'.
+  --version SPEC    Composer version constraint (default: ${VERSION}).
   --no-enable       Install only; do not enable the plugin.
   --uninstall       Remove the plugin instead of installing it.
   --dry-run         Print the commands that would run, without running them.
@@ -272,38 +256,6 @@ if [ "$DO_UNINSTALL" -eq 1 ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# resolve the version to install
-#
-# The package publishes a dev-main branch and, once tagged, stable releases.
-# LibreNMS's own composer.json sets minimum-stability=stable, so a bare
-# 'dev-main' is refused; the '@dev' flag is what makes it acceptable.
-# ---------------------------------------------------------------------------
-
-if [ -z "$VERSION" ]; then
-    step "Resolving the version to install"
-
-    LATEST_STABLE=""
-    if command -v curl >/dev/null 2>&1; then
-        LATEST_STABLE="$(curl -fsS --max-time 15 \
-            "https://repo.packagist.org/p2/${PACKAGE}.json" 2>/dev/null \
-            | tr ',' '\n' | grep -o '"version":"v\{0,1\}[0-9][^"]*"' \
-            | sed 's/.*:"//; s/"$//; s/^v//' \
-            | grep -Ev 'dev|alpha|beta|RC' | sort -V | tail -1 || true)"
-    fi
-
-    if [ -n "$LATEST_STABLE" ]; then
-        VERSION="^${LATEST_STABLE%%.*}.0"
-        ok "Newest stable release: $LATEST_STABLE -> using constraint '$VERSION'"
-    else
-        VERSION="dev-main@dev"
-        warn "No stable release is published on Packagist yet; using '$VERSION'."
-        dim "Tag a release (git tag v1.0.0 && git push --tags) to install stable versions."
-    fi
-else
-    ok "Using the requested version constraint: $VERSION"
-fi
-
-# ---------------------------------------------------------------------------
 # install / update
 # ---------------------------------------------------------------------------
 
@@ -311,31 +263,32 @@ step "Installing $PACKAGE ($VERSION)"
 dim "lnms plugin:add runs 'composer require' against the LibreNMS tree;"
 dim "re-running it updates an already-installed copy."
 
+if ! librenms_boots; then
+    die "LibreNMS failed to boot before installation. Check php artisan --version."
+fi
+
 if ! as_lnms ./lnms plugin:add "$PACKAGE" "$VERSION"; then
     err "plugin:add failed."
     dim "Common causes:"
     dim "  - A PHP fatal error in the plugin itself (look for 'PHP Fatal error' above)."
-    dim "    That means a broken plugin release, not a broken server. Report it, or"
-    dim "    pin a known-good version: --version '1.0.0'"
-    dim "  - No stable tag published yet. Retry with: --version 'dev-main@dev'"
+    dim "  - The requested version is unavailable on Packagist."
     dim "  - Composer could not reach packagist.org (proxy or firewall)."
     dim "  - vendor/ contains root-owned files from an earlier 'sudo composer' run."
     dim "    Fix with: chown -R $LNMS_USER:$LNMS_USER $LNMS_DIR/vendor $LNMS_DIR/composer.*"
-    rollback
+    # Composer can reject an upgrade and restore the previous working package.
+    if ! librenms_boots; then
+        rollback
+    fi
     exit 1
 fi
-ok "Package installed"
-
-# A package can install cleanly and still be unloadable -- a fatal in the plugin's
-# own code surfaces only once Laravel tries to register its service provider.
-step "Checking that LibreNMS still boots"
-if librenms_boots; then
-    ok "Framework boots with the plugin loaded"
-else
+if ! librenms_boots; then
     err "LibreNMS no longer boots with this plugin installed."
     dim "This is a broken plugin release, not a broken server."
     rollback
     exit 1
+fi
+if [ "$DRY_RUN" -eq 0 ]; then
+    ok "Package installed and LibreNMS boots"
 fi
 
 # ---------------------------------------------------------------------------
@@ -366,8 +319,8 @@ fi
 # ---------------------------------------------------------------------------
 
 step "Clearing caches"
-as_lnms php artisan route:clear && ok "route cache cleared"
-as_lnms php artisan view:clear  && ok "view cache cleared"
+as_lnms php artisan route:clear || die "Could not clear the route cache."
+as_lnms php artisan view:clear || die "Could not clear the view cache."
 
 # ---------------------------------------------------------------------------
 # enable
@@ -376,79 +329,58 @@ as_lnms php artisan view:clear  && ok "view cache cleared"
 if [ "$DO_ENABLE" -eq 1 ]; then
     step "Enabling the plugin"
 
-    if as_lnms ./lnms plugin:enable "$PLUGIN_NAME"; then
-        ok "Plugin enabled (this also rebuilds the route cache)"
-    else
-        warn "Could not enable '$PLUGIN_NAME' from the CLI."
-        dim "LibreNMS only knows about a plugin once it has been discovered, which"
-        dim "can take one page load. Enable it in the web UI instead:"
-        dim "  Overview -> Plugins -> Plugins Admin -> enable '$PLUGIN_NAME'"
-        dim "or re-run this script."
-    fi
+    as_lnms ./lnms plugin:enable "$PLUGIN_NAME" || die "Could not enable '$PLUGIN_NAME'."
 fi
 
 step "Rebuilding the route cache"
-as_lnms php artisan route:cache && ok "routes cached"
+as_lnms php artisan route:cache || die "Could not rebuild the route cache."
 
 # ---------------------------------------------------------------------------
 # verify
 # ---------------------------------------------------------------------------
 
-step "Verifying the widget routes"
-
 if [ "$DRY_RUN" -eq 1 ]; then
-    dim "skipped in --dry-run"
-else
-    ROUTES="$(as_lnms php artisan route:list --path=ajax/dash 2>/dev/null || true)"
-    FOUND=0
-    MISSING=()
-
-    for slug in "${WIDGET_SLUGS[@]}"; do
-        if printf '%s' "$ROUTES" | grep -q "ajax/dash/$slug"; then
-            FOUND=$((FOUND + 1))
-        else
-            MISSING+=("$slug")
-        fi
-    done
-
-    if [ "$FOUND" -eq "${#WIDGET_SLUGS[@]}" ]; then
-        ok "All ${#WIDGET_SLUGS[@]} widget routes are registered"
-    elif [ "$FOUND" -gt 0 ]; then
-        warn "Only $FOUND of ${#WIDGET_SLUGS[@]} widget routes registered."
-        for slug in "${MISSING[@]}"; do dim "missing: ajax/dash/$slug"; done
-        dim "Widgets switched off on the plugin settings page are not registered;"
-        dim "if that is why these are missing, nothing is wrong."
-    else
-        warn "No widget routes found."
-        dim "The plugin is installed but not enabled, or the route cache is stale."
-        dim "Enable it under Overview -> Plugins -> Plugins Admin, then re-run this script."
-    fi
+    ok "Dry run complete"
+    exit 0
 fi
 
-# ---------------------------------------------------------------------------
-# done
-# ---------------------------------------------------------------------------
+if [ "$DO_ENABLE" -eq 0 ]; then
+    ok "Installation complete. Enable the plugin in Plugins Admin when ready."
+    exit 0
+fi
 
-step "Done"
-cat <<EOF
-  Add the widgets from any dashboard: Add Widget ->
+step "Verifying the widget routes"
+# Boot a fresh process to check the cached routes that the dashboard will see.
+as_lnms php <<'PHP'
+<?php
+use Drakelid\NmsDashWidgets\Providers\WidgetServiceProvider;
+use Drakelid\NmsDashWidgets\Support\Version;
+use Illuminate\Contracts\Console\Kernel;
+use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-    Device Group Down Count
-    Top Bandwidth Usage by Device Group
-    Uplink Utilization Overview
-    Top Device Temperatures
-    Flapping Devices / Unstable Links
-    Recently Added Devices
-    Optical Light Levels
-    BGP Session Health
-    Site Power and Battery
-    Customer Ports Down
-    Offline Devices Map
-    Poller Health
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
 
-  If the widgets do not appear, the route cache is the usual culprit:
+if (! $app->make(PluginManagerInterface::class)->pluginEnabled(WidgetServiceProvider::PLUGIN_NAME)) {
+    echo "Plugin disabled. Check Plugins Admin.\n";
+    exit(1);
+}
 
-    cd $LNMS_DIR && sudo -u $LNMS_USER php artisan route:clear
+$routes = $app['router']->getRoutes();
+$enabled = WidgetServiceProvider::enabledWidgets();
+foreach ($enabled as $slug) {
+    $route = $routes->getByName("widget.$slug");
+    if (! $route || $route->getPrefix() !== 'ajax/dash' || $route->uri() !== "ajax/dash/$slug"
+        || ! in_array('POST', $route->methods(), true)) {
+        echo "Missing or invalid route widget.$slug. Check the installed version and route cache.\n";
+        exit(1);
+    }
+}
 
-  To update later, just run this script again.
-EOF
+echo 'Installed ' . Version::current() . '. Verified ' . count($enabled) . " enabled widget routes.\n";
+if (! $enabled) {
+    echo "All widgets are switched off in plugin settings.\n";
+}
+PHP
+ok "Installation complete. Reload your dashboard."
