@@ -39,7 +39,7 @@
                         $cols['optic'] && $r['transceiver'] ? [__('Optic'), trim($r['transceiver']->vendor . ' ' . $r['transceiver']->model)] : null,
                         [__('24 h change'), implode(' / ', $changes)],
                     ])),
-                    'href' => $r['port'] ? \LibreNMS\Util\Url::portUrl($r['port']) : null,
+                    'href' => $r['port'] ? \Drakelid\NmsDashWidgets\Support\WidgetUrl::port($r['port']) : null,
                 ];
             })->all();
         @endphp
@@ -61,7 +61,7 @@
                         @include('widgets.partials.nmsdw-data-age', ['age_label' => 'Device polled', 'timestamp' => $row['observed_at']])
                     </td>
                     <td>@foreach($row['readings'] as $reading)
-                        <div><a href="{{ \LibreNMS\Util\Url::graphPageUrl('sensor_dbm', ['id' => $reading['sensor']->sensor_id]) }}" title="{{ $reading['sensor']->sensor_descr }}">{{ strtoupper($reading['direction'] ?? '?') }} {{ number_format($reading['current'], 2) }} dBm</a></div>
+                        <div><a href="{{ \Drakelid\NmsDashWidgets\Support\WidgetUrl::sensorGraph('sensor_dbm', $reading['sensor']->sensor_id) }}" title="{{ $reading['sensor']->sensor_descr }}">{{ strtoupper($reading['direction'] ?? '?') }} {{ number_format($reading['current'], 2) }} dBm</a></div>
                     @endforeach</td>
                     @if($cols['margin'])<td>@foreach($row['readings'] as $reading)
                         <div>@include('widgets.partials.nmsdw-pill', ['status' => $reading['status'], 'label' => strtoupper($reading['direction'] ?? '?') . ' ' . ($reading['margin'] === null ? __('n/a') : number_format($reading['margin'], 2) . ' dB')])</div>
@@ -82,7 +82,7 @@
             <summary>{{ $row['sensor']->device?->displayName() }} &middot; {{ $row['port']?->ifName ?: $row['sensor']->sensor_descr }} @if($row['lane'] !== null) &middot; {{ __('Lane') }} {{ $row['lane'] }} @endif &middot; {{ __('Optical history and graphs') }}</summary>
             @foreach($row['readings'] as $reading)
                 <div>
-                    <a href="{{ \LibreNMS\Util\Url::graphPageUrl('sensor_dbm', ['id' => $reading['sensor']->sensor_id]) }}">{{ $reading['sensor']->sensor_descr }}</a>
+                    <a href="{{ \Drakelid\NmsDashWidgets\Support\WidgetUrl::sensorGraph('sensor_dbm', $reading['sensor']->sensor_id) }}">{{ $reading['sensor']->sensor_descr }}</a>
                     &middot; {{ __('24 h change') }}: {{ $reading['trend']['available'] ? sprintf('%+.2f dB', $reading['trend']['delta']) : ($reading['trend']['reason'] ?? __('Unavailable')) }}
                     @if($reading['trend']['available'] && $reading['trend']['delta'] < 0) &middot; {{ __('Falling optical power') }} @endif
                     @include('widgets.partials.nmsdw-data-age', ['age_label' => 'Device polled', 'timestamp' => $reading['observed_at']])

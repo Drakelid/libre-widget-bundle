@@ -38,7 +38,7 @@
                     $cols['utilisation'] ? [__('RX / TX utilisation'), $r['rx_utilisation'] . ' / ' . $r['tx_utilisation']] : null,
                     $cols['group'] ? [__('Group'), $r['group_names']] : null,
                 ])),
-                'href' => \LibreNMS\Util\Url::portUrl($r['port']),
+                'href' => \Drakelid\NmsDashWidgets\Support\WidgetUrl::port($r['port']),
             ])->all();
         @endphp
 

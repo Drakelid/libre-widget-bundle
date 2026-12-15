@@ -4,11 +4,11 @@ namespace Drakelid\NmsDashWidgets\Http\Controllers\Widgets;
 
 use App\Models\Device;
 use App\Models\Port;
-use LibreNMS\Util\Url;
 use Drakelid\NmsDashWidgets\Support\BundleWidgetController;
 use Drakelid\NmsDashWidgets\Support\Cast;
 use Drakelid\NmsDashWidgets\Support\Columns;
 use Drakelid\NmsDashWidgets\Support\Presentation;
+use Drakelid\NmsDashWidgets\Support\WidgetUrl;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -135,9 +135,9 @@ class FlappingDevicesController extends BundleWidgetController
                 $row->observed_at = $row->item_type === 'port'
                     ? ($port?->poll_time ? Carbon::createFromTimestamp((int) $port->poll_time) : null)
                     : $device?->last_polled;
-                $row->device_url = Url::deviceUrl((int) $row->device_id);
-                $row->item_url = $port ? Url::portUrl($port) : $row->device_url;
-                $row->event_url = Url::deviceUrl((int) $row->device_id, ['tab' => 'logs', 'section' => 'eventlog']);
+                $row->device_url = WidgetUrl::device($row->device_id);
+                $row->item_url = $port ? WidgetUrl::port($port) : $row->device_url;
+                $row->event_url = WidgetUrl::eventLog($row->device_id);
                 $row->timeline = $this->timeline($row, $since);
                 $row->severity = $this->severity((int) $row->changes, $settings['min_changes']);
                 $row->short_message = Str::limit((string) $row->last_message, 95);

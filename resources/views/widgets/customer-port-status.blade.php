@@ -46,7 +46,7 @@
                     $r['circuit'] !== '' ? [__('Circuit / alias'), $r['circuit']] : null,
                     $r['parent_offline'] ? [__('Note'), __('Port state is last reported; parent is offline')] : null,
                 ])),
-                'href' => \LibreNMS\Util\Url::portUrl($r['port']),
+                'href' => \Drakelid\NmsDashWidgets\Support\WidgetUrl::port($r['port']),
             ])->all();
         @endphp
 

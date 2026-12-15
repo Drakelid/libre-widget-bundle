@@ -20,7 +20,7 @@
                     $device->os ? [__('OS'), $device->os] : null,
                     $device->group_names ? [__('Groups'), $device->group_names] : null,
                 ])), collect($device->onboarding)->map(fn ($value, $label) => [$label, $value])->values()->all()),
-                'href' => \LibreNMS\Util\Url::deviceUrl($device),
+                'href' => \Drakelid\NmsDashWidgets\Support\WidgetUrl::device($device->device_id),
             ])->all();
         @endphp
 

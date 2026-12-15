@@ -48,7 +48,7 @@
                     $r['load_watts'] !== null ? [__('Load'), number_format($r['load_watts'], 0) . ' W'] : null,
                     $group_by === 'location' ? [__('Devices'), $r['device_count']] : null,
                 ])),
-                'href' => $r['device'] ? \LibreNMS\Util\Url::deviceUrl($r['device']) : null,
+                'href' => $r['device'] ? \Drakelid\NmsDashWidgets\Support\WidgetUrl::device($r['device']->device_id) : null,
             ])->all();
         @endphp
 

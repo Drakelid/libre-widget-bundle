@@ -71,7 +71,7 @@
                     [__('Configured interval'), $r['interval'] . ' s'],
                     [__('Last poll duration'), $r['duration'] === null ? __('Unavailable') : number_format($r['duration'], 1) . ' s' . ($r['overrun'] ? ' | ' . __('exceeds interval') : '')],
                 ])),
-                'href' => \LibreNMS\Util\Url::deviceUrl($r['device']),
+                'href' => \Drakelid\NmsDashWidgets\Support\WidgetUrl::device($r['device']->device_id),
             ])->all();
         @endphp
 

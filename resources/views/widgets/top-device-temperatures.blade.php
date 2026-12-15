@@ -46,7 +46,7 @@
                     [__('Warn'), \Drakelid\NmsDashWidgets\Support\Format::temperature($r['limits']['warn'])],
                 ],
                 'href' => $r['sensor']->device
-                    ? \LibreNMS\Util\Url::deviceUrl($r['sensor']->device, ['tab' => 'health', 'metric' => 'temperature'])
+                    ? \Drakelid\NmsDashWidgets\Support\WidgetUrl::temperature($r['sensor']->device->device_id)
                     : null,
             ])->all();
         @endphp
@@ -95,7 +95,7 @@
                 <p>{{ __('24 h change') }}: {{ $row['trend']['available'] ? sprintf('%+.1f Â°C', $row['trend']['delta']) : ($row['trend']['reason'] ?? __('Unavailable')) }}</p>
                 @foreach($row['other_sensors'] as $other)
                     <div>
-                        <a href="{{ \LibreNMS\Util\Url::graphPageUrl('sensor_temperature', ['id' => $other['id']]) }}">{{ $other['descr'] }}</a>
+                        <a href="{{ \Drakelid\NmsDashWidgets\Support\WidgetUrl::sensorGraph('sensor_temperature', $other['id']) }}">{{ $other['descr'] }}</a>
                         {{ number_format($other['current'], 1) }} Â°C &middot; {{ __('Headroom') }} {{ number_format($other['margin'], 1) }} Â°C
                         @include('widgets.partials.nmsdw-pill', ['status' => $other['status'], 'label' => __(strtoupper($other['status']))])
                         @include('widgets.partials.nmsdw-data-age', ['age_label' => 'Device polled', 'timestamp' => $other['observed_at']])

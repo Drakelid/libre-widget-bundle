@@ -59,7 +59,7 @@ rename one** — existing dashboard placements reference them by key.
 
 Run these commands on the LibreNMS server. [`install-widgets.sh`](install-widgets.sh)
 installs or upgrades the bundle, enables it, rebuilds the route cache and verifies
-each enabled widget's named POST route. LibreNMS 26.12 requires bundle v2.0.5 or
+each enabled widget's named POST route. LibreNMS 26.12 requires bundle v2.0.6 or
 later. Reload existing dashboards after the installer finishes.
 
 ```bash
@@ -75,7 +75,7 @@ Useful flags: `--dir` (LibreNMS path, default `/opt/librenms`), `--user`, `--ver
 From the LibreNMS base directory, as the `librenms` user:
 
 ```bash
-./lnms plugin:add drakelid/librenms-dashboard-widgets '^2.0.5'
+./lnms plugin:add drakelid/librenms-dashboard-widgets '^2.0.6'
 php artisan route:clear
 php artisan view:clear
 ./lnms plugin:enable nmsdashwidgets

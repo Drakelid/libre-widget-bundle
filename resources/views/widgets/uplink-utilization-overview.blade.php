@@ -78,7 +78,7 @@
                     $cols['group'] ? [__('Group'), $r['group_names']] : null,
                     $r['history'] ? [__('History'), $r['history']['available'] ? ($r['history']['sustained'] ? __('Sustained congestion') : __('Not sustained')) . ' · ' . $r['history']['minutes'] . ' min · ' . count($r['history']['points']) . ' samples' : __('Unavailable') . ': ' . ($r['history']['reason'] ?? '')] : null,
                 ])),
-                'href' => \LibreNMS\Util\Url::portUrl($r['port']),
+                'href' => \Drakelid\NmsDashWidgets\Support\WidgetUrl::port($r['port']),
             ])->all();
         @endphp
 

@@ -9,7 +9,7 @@
 # one. Run it on the LibreNMS server, as root or as the librenms user.
 #
 #   sudo bash install-widgets.sh
-#   bash install-widgets.sh --dir /opt/librenms --version '^2.0.5'
+#   bash install-widgets.sh --dir /opt/librenms --version '^2.0.6'
 #   bash install-widgets.sh --uninstall
 #
 set -euo pipefail
@@ -19,8 +19,8 @@ PLUGIN_NAME="nmsdashwidgets"
 
 LNMS_DIR="${LNMS_DIR:-/opt/librenms}"
 LNMS_USER="${LNMS_USER:-librenms}"
-# First release with the named routes required by LibreNMS 26.12.
-VERSION="${VERSION:-^2.0.5}"
+# LibreNMS 26.12 requires both named widget routes and updated links within widgets.
+VERSION="${VERSION:-^2.0.6}"
 DO_ENABLE=1
 DO_UNINSTALL=0
 DRY_RUN=0

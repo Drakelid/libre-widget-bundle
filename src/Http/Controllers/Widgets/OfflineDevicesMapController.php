@@ -9,9 +9,9 @@ use Drakelid\NmsDashWidgets\Support\BundleWidgetController;
 use Drakelid\NmsDashWidgets\Support\Cast;
 use Drakelid\NmsDashWidgets\Support\DeviceGroups;
 use Drakelid\NmsDashWidgets\Support\MapLayers;
+use Drakelid\NmsDashWidgets\Support\WidgetUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
-use LibreNMS\Util\Url;
 use Illuminate\View\View;
 
 /**
@@ -149,7 +149,7 @@ class OfflineDevicesMapController extends BundleWidgetController
             return [$device->device_id => [
                 'id' => (int) $device->device_id,
                 'sname' => $device->displayName(),
-                'url' => Url::deviceUrl($device),
+                'url' => WidgetUrl::device($device->device_id),
                 'typeIcon' => $types->get($device->type, 'server'),
                 'status' => (bool) $device->status,
                 'maintenance' => $device->isUnderMaintenance() ? 1 : 0,

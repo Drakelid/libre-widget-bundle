@@ -46,7 +46,7 @@
                     [__('Sample age source'), __('Device last poll')],
                 ])),
                 'href' => $r['peer']->device
-                    ? \LibreNMS\Util\Url::deviceUrl($r['peer']->device, ['tab' => 'routing', 'proto' => 'bgp'])
+                    ? \Drakelid\NmsDashWidgets\Support\WidgetUrl::bgp($r['peer']->device->device_id)
                     : null,
             ])->all();
         @endphp
@@ -85,7 +85,7 @@
                         </td>
                         <td>
                             @if($peer->device)
-                                <a class="nmsdw-strong" href="{{ \LibreNMS\Util\Url::deviceUrl($peer->device, ['tab' => 'routing', 'proto' => 'bgp']) }}">{{ $peer->bgpPeerIdentifier }}</a>
+                                <a class="nmsdw-strong" href="{{ \Drakelid\NmsDashWidgets\Support\WidgetUrl::bgp($peer->device->device_id) }}">{{ $peer->bgpPeerIdentifier }}</a>
                             @else
                                 <span class="nmsdw-strong">{{ $peer->bgpPeerIdentifier }}</span>
                             @endif

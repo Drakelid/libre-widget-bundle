@@ -28,6 +28,11 @@ namespace App\Facades {
     }
 }
 namespace App\Models {
+    class Port
+    {
+        public function __construct(public int $device_id, public int $port_id) {}
+    }
+
     class User
     {
         public bool $deviceAccess = true;
@@ -61,11 +66,24 @@ namespace Drakelid\NmsDashWidgets\Support {
         public static function scopeToDevices($query, array $ids): void { if ($ids) $query->filter(fn ($device) => (bool) array_intersect($device->groups, $ids)); }
     }
 }
-namespace LibreNMS\Util {
-    class Url { public static function deviceUrl($device): string { return '/device/' . $device->device_id; } }
-}
 namespace {
+    use Drakelid\NmsDashWidgets\Support\WidgetUrl;
+
     require dirname(__DIR__) . '/vendor/autoload.php';
+
+    // LibreNMS 26.12 resolves these links through Laravel's named routes.
+    function route(string $name, array $parameters): string
+    {
+        $path = '/device/' . $parameters['device'];
+
+        return match ($name) {
+            'device.overview' => $path,
+            'device.eventlog' => $path . '/logs/eventlog',
+            'device.routing.bgp' => $path . '/routing/bgp',
+            'device.health' => $path . '/health?metric=' . $parameters['metric'],
+            'device.port' => $path . '/port/' . $parameters['port'],
+        };
+    }
 
     class MapFixtureQuery
     {
@@ -88,6 +106,11 @@ namespace {
         try { $action(); } catch (\RuntimeException $error) { check($error->getMessage() === $status, 'Unexpected denial: ' . $error->getMessage()); return; }
         throw new \RuntimeException('Expected denial ' . $status);
     }
+    check(WidgetUrl::eventLog(7) === '/device/7/logs/eventlog', 'Flapping event log link is incorrect');
+    check(WidgetUrl::port(new \App\Models\Port(7, 31)) === '/device/7/port/31', 'Port link lost its device or port ID');
+    check(WidgetUrl::bgp(7) === '/device/7/routing/bgp', 'BGP link must open the peer device routing page');
+    check(WidgetUrl::temperature(7) === '/device/7/health?metric=temperature', 'Temperature link lost its metric');
+
     $GLOBALS['mapUser'] = new \App\Models\User;
     \Carbon\Carbon::setTestNow('2026-09-25 12:00:00');
     $base = ['name' => 'Router', 'accessible' => true, 'status' => false, 'disabled' => 0, 'disable_notify' => 0, 'type' => 'network', 'groups' => [1, 2], 'maintenance' => false, 'last_polled' => now()->subHour(), 'location' => (object) ['location' => 'Site A', 'lat' => 59.9, 'lng' => 10.7]];
@@ -105,6 +128,7 @@ namespace {
     $snapshot = $run()->data;
     $devices = (array) $snapshot['devices'];
     check(array_keys($devices) === [1, 2], 'Snapshot must filter access, status, disabled, notify and group scope, without duplicate devices');
+    check($devices[1]['url'] === '/device/1', 'Map links must open the selected device');
     check($devices[1]['outage_seconds'] === 3600, 'Outage estimate must use last successful poll');
     check($devices[1]['site'] === 'Site A' && $devices[1]['last_polled'] !== null, 'Site and source timestamp must be present');
     check($devices[2]['lat'] === null && $devices[2]['maintenance'] === 1, 'Coordinate-less maintenance outage must remain in the snapshot');
